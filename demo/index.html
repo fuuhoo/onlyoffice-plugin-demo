@@ -171,6 +171,18 @@
       log('插件: ' + pluginGuid);
       log('配置: ' + pluginConfigUrl);
 
+      // 预检：验证插件配置是否可访问
+      try {
+        var checkResp = await fetch(pluginConfigUrl, { method: 'GET', mode: 'cors' });
+        if (checkResp.ok) {
+          log('插件配置可访问 (' + checkResp.status + ')', 'success');
+        } else {
+          log('插件配置返回 ' + checkResp.status, 'error');
+        }
+      } catch (e) {
+        log('插件配置不可访问: ' + e.message, 'error');
+      }
+
       editorInstance = new DocsAPI.DocEditor('editor-container', {
         document: {
           fileType: docType,
@@ -192,7 +204,18 @@
         height: '100%',
         width: '100%',
         events: {
-          onAppReady: function() { log('编辑器就绪', 'success'); },
+          onAppReady: function() {
+            log('编辑器就绪', 'success');
+            // 检测插件是否在 5 秒内报告就绪
+            setTimeout(function() {
+              if (!document.querySelector('.status-ok')) {
+                log('⚠️ 5秒内未收到插件就绪消息，请检查：', 'error');
+                log('  1. 浏览器 Console 是否有 [InsertText] 日志', 'error');
+                log('  2. Console 是否有 CORS 错误', 'error');
+                log('  3. Network 标签中插件 config.json 是否加载成功', 'error');
+              }
+            }, 5000);
+          },
           onError: function(e) { log('编辑器错误: ' + JSON.stringify(e), 'error'); setPluginStatus(false, '错误'); }
         }
       });

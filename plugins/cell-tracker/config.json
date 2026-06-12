@@ -1,0 +1,27 @@
+{
+  "name": "Cell Tracker",
+  "nameLocale": {
+    "en": "Cell Tracker",
+    "zh": "单元格追踪"
+  },
+  "guid": "asc.{B1C2D3E4-F5A6-7890-ABCD-EF1234567890}",
+  "version": "1.0.0",
+  "variations": [
+    {
+      "url": "index.html",
+      "description": "Track active cell and send coordinates via postMessage",
+      "descriptionLocale": {
+        "en": "Track active cell and send coordinates via postMessage",
+        "zh": "追踪活动单元格并通过 postMessage 发送坐标"
+      },
+      "icons": [],
+      "isViewer": true,
+      "EditorsSupport": ["cell"],
+      "isVisual": false,
+      "isSystem": true,
+      "initDataType": "none",
+      "initData": "",
+      "buttons": []
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Insert Text Plugin</title>
+  <script type="text/javascript"
+    src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js"></script>
+</head>
+<body>
+<script>
+/**
+ * OnlyOffice Word 插件：通过 postMessage 接收文本并插入到光标位置
+ *
+ * 通信方式：
+ * - 接收：window.top.addEventListener('message', ...) 监听外部消息
+ * - 发送：window.top.postMessage(...) 回传确认消息
+ *
+ * 消息协议：
+ * 接收 { source: 'vue-app', type: 'INSERT_TEXT', text: '...' }
+ * 发送 { source: 'onlyoffice-insert-plugin', type: 'PLUGIN_READY' }
+ * 发送 { source: 'onlyoffice-insert-plugin', type: 'INSERT_DONE', text: '...' }
+ */
+(function () {
+  var PLUGIN_ID = 'onlyoffice-insert-plugin';
+
+  /**
+   * 插入文本到编辑器光标位置
+   * 优先使用 PasteText，失败时降级使用 callCommand
+   */
+  function insertText(text) {
+    try {
+      window.Asc.plugin.executeMethod('PasteText', [text], function () {
+        console.log('[InsertText] Pasted:', text);
+        window.top.postMessage({ source: PLUGIN_ID, type: 'INSERT_DONE', text: text }, '*');
+      });
+    } catch (err) {
+      console.error('[InsertText] PasteText failed, trying callCommand:', err);
+      try {
+        window.Asc.plugin.callCommand(function () {
+          var doc = Api.GetDocument();
+          var para = Api.CreateParagraph();
+          para.AddText(text);
+          doc.InsertContent([para]);
+        }, false);
+        window.top.postMessage({ source: PLUGIN_ID, type: 'INSERT_DONE', text: text }, '*');
+      } catch (e2) {
+        console.error('[InsertText] callCommand also failed:', e2);
+        window.top.postMessage({ source: PLUGIN_ID, type: 'INSERT_ERROR', text: text, error: e2.message }, '*');
+      }
+    }
+  }
+
+  /**
+   * 在 window.top 上监听消息
+   * 插件和外部页面共享同一个 window.top，消息直接到达
+   */
+  function setupListener() {
+    try {
+      window.top.addEventListener('message', function (event) {
+        var d = event.data;
+        if (d && d.source === 'vue-app' && d.type === 'INSERT_TEXT' && d.text) {
+          console.log('[InsertText] Received:', d.text);
+          insertText(d.text);
+        }
+      });
+      console.log('[InsertText] Listening on window.top');
+    } catch (e) {
+      console.error('[InsertText] Cannot listen on window.top:', e);
+    }
+  }
+
+  // 插件初始化
+  window.Asc.plugin.init = function () {
+    console.log('[InsertText] Plugin initialized');
+    setupListener();
+    // 通知外部页面插件已就绪
+    window.top.postMessage({ source: PLUGIN_ID, type: 'PLUGIN_READY' }, '*');
+  };
+
+  window.Asc.plugin.button = function (id) {};
+})();
+</script>
+</body>
+</html>

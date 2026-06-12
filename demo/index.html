@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OnlyOffice 插件 Demo</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; }
+    .header { background: #1890ff; color: #fff; padding: 16px 24px; font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 12px; }
+    .header a { color: #fff; font-size: 13px; font-weight: 400; text-decoration: underline; margin-left: auto; }
+    .container { display: flex; gap: 16px; padding: 16px; height: calc(100vh - 56px); }
+    .panel { background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); overflow: hidden; display: flex; flex-direction: column; }
+    .editor-panel { flex: 1; min-width: 0; }
+    .control-panel { width: 380px; flex-shrink: 0; }
+    .panel-header { padding: 12px 16px; border-bottom: 1px solid #f0f0f0; font-weight: 600; background: #fafafa; }
+    .panel-body { padding: 16px; overflow-y: auto; flex: 1; }
+    .btn { display: inline-block; padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; margin: 4px; }
+    .btn-primary { background: #1890ff; color: #fff; }
+    .btn-primary:hover { background: #40a9ff; }
+    .btn-success { background: #52c41a; color: #fff; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    input, select { padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 4px; font-size: 14px; width: 100%; margin: 4px 0; }
+    label { display: block; margin: 12px 0 4px; font-weight: 500; color: #333; }
+    .log { background: #f6f6f6; border-radius: 4px; padding: 12px; margin-top: 8px; font-family: monospace; font-size: 12px; max-height: 250px; overflow-y: auto; }
+    .log-entry { padding: 2px 0; border-bottom: 1px solid #eee; }
+    .log-entry.success { color: #52c41a; }
+    .log-entry.error { color: #ff4d4f; }
+    .log-entry.info { color: #1890ff; }
+    .cell-display { background: #e6f7ff; border: 1px solid #91d5ff; border-radius: 4px; padding: 12px; margin: 8px 0; font-size: 16px; text-align: center; }
+    .section { margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #f0f0f0; }
+    .section:last-child { border-bottom: none; }
+    .section-title { font-size: 15px; font-weight: 600; color: #333; margin-bottom: 8px; }
+    .config-form { background: #fffbe6; border: 1px solid #ffe58f; border-radius: 4px; padding: 12px; margin-bottom: 16px; }
+    .status { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+    .status-ok { background: #f6ffed; color: #52c41a; border: 1px solid #b7eb8f; }
+    .status-wait { background: #fffbe6; color: #faad14; border: 1px solid #ffe58f; }
+    #editor-container { width: 100%; height: 100%; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    OnlyOffice 插件 Demo
+    <a href="https://github.com" target="_blank">GitHub</a>
+  </div>
+  <div class="container">
+    <div class="panel editor-panel">
+      <div class="panel-header">📄 文档编辑器</div>
+      <div class="panel-body" style="padding: 0;">
+        <div id="editor-container"></div>
+      </div>
+    </div>
+
+    <div class="panel control-panel">
+      <div class="panel-header">⚙️ 控制面板</div>
+      <div class="panel-body">
+
+        <!-- 配置 -->
+        <div class="config-form">
+          <div class="section-title">🔧 连接配置</div>
+          <label>OnlyOffice 服务器</label>
+          <input id="cfg-oo-url" value="http://localhost:8090" placeholder="http://172.17.4.35:8090">
+          <label>插件来源地址</label>
+          <input id="cfg-plugin-origin" value="http://localhost:3000" placeholder="http://localhost:3000">
+          <label>文档 URL</label>
+          <input id="cfg-doc-url" value="" placeholder="https://xxx/file.docx 或 .xlsx">
+          <label>文档类型</label>
+          <select id="cfg-doc-type">
+            <option value="docx">Word (.docx)</option>
+            <option value="xlsx">Excel (.xlsx)</option>
+          </select>
+          <button class="btn btn-primary" style="margin-top:8px" onclick="loadEditor()">加载编辑器</button>
+        </div>
+
+        <!-- 插件状态 -->
+        <div class="section">
+          <div class="section-title">📡 插件状态</div>
+          <div id="plugin-status">状态: <span class="status status-wait">未加载</span></div>
+        </div>
+
+        <!-- Word 插入 -->
+        <div class="section" id="word-section">
+          <div class="section-title">📝 Word 插入文本</div>
+          <input id="insert-text" value="{{数据源.字段名}}" placeholder="输入要插入的文本">
+          <button class="btn btn-primary" onclick="doInsertText()">插入到光标位置</button>
+          <p style="color:#999;font-size:12px;margin-top:8px">
+            postMessage → 插件监听 → PasteText<br>
+            无需后端，纯前端通信
+          </p>
+        </div>
+
+        <!-- Excel 坐标 -->
+        <div class="section" id="excel-section">
+          <div class="section-title">📊 Excel 单元格坐标</div>
+          <div class="cell-display" id="cell-display">点击 Excel 单元格查看坐标</div>
+        </div>
+
+        <!-- 日志 -->
+        <div class="section">
+          <div class="section-title">📋 日志</div>
+          <div class="log" id="log"></div>
+          <button class="btn" style="margin-top:4px;background:#f0f0f0" onclick="clearLog()">清空</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var editorInstance = null;
+
+    function log(msg, type) {
+      type = type || 'info';
+      var el = document.getElementById('log');
+      var entry = document.createElement('div');
+      entry.className = 'log-entry ' + type;
+      entry.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg;
+      el.appendChild(entry);
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function clearLog() { document.getElementById('log').innerHTML = ''; }
+
+    function setPluginStatus(ok, text) {
+      document.getElementById('plugin-status').innerHTML =
+        '状态: <span class="status ' + (ok ? 'status-ok' : 'status-wait') + '">' + text + '</span>';
+    }
+
+    function loadScript(src) {
+      return new Promise(function(resolve, reject) {
+        if (window.DocsAPI) { resolve(); return; }
+        var s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = function() { reject(new Error('加载失败')); };
+        document.head.appendChild(s);
+      });
+    }
+
+    async function loadEditor() {
+      var ooUrl = document.getElementById('cfg-oo-url').value.replace(/\/$/, '');
+      var pluginOrigin = document.getElementById('cfg-plugin-origin').value.replace(/\/$/, '');
+      var docUrl = document.getElementById('cfg-doc-url').value;
+      var docType = document.getElementById('cfg-doc-type').value;
+
+      if (!docUrl) { alert('请输入文档 URL'); return; }
+
+      log('加载 OnlyOffice API...');
+      try {
+        await loadScript(ooUrl + '/web-apps/apps/api/documents/api.js');
+      } catch (e) {
+        log('API 加载失败: ' + e.message, 'error');
+        return;
+      }
+      log('API 加载成功', 'success');
+
+      if (editorInstance) {
+        try { editorInstance.destroyEditor(); } catch (e) {}
+        editorInstance = null;
+      }
+      setPluginStatus(false, '加载中...');
+      document.getElementById('editor-container').innerHTML = '';
+
+      var isWord = docType === 'docx' || docType === 'doc';
+      var pluginGuid = isWord
+        ? 'asc.sw-insert-text-postmsg'
+        : 'asc.{B1C2D3E4-F5A6-7890-ABCD-EF1234567890}';
+      var pluginConfigUrl = isWord
+        ? pluginOrigin + '/plugins/insert-text/config.json'
+        : pluginOrigin + '/plugins/cell-tracker/config.json';
+
+      log('插件: ' + pluginGuid);
+      log('配置: ' + pluginConfigUrl);
+
+      editorInstance = new DocsAPI.DocEditor('editor-container', {
+        document: {
+          fileType: docType,
+          key: 'demo_' + Date.now(),
+          title: 'demo.' + docType,
+          url: docUrl
+        },
+        documentType: isWord ? 'word' : 'cell',
+        editorConfig: {
+          mode: 'edit',
+          lang: 'zh-CN',
+          user: { id: 'demo-user', name: 'Demo' },
+          customization: { autosave: false, forcesave: false, compactHeader: true, compactToolbar: true },
+          plugins: {
+            autostart: [pluginGuid],
+            pluginsData: [pluginConfigUrl]
+          }
+        },
+        height: '100%',
+        width: '100%',
+        events: {
+          onAppReady: function() { log('编辑器就绪', 'success'); },
+          onError: function(e) { log('编辑器错误: ' + JSON.stringify(e), 'error'); setPluginStatus(false, '错误'); }
+        }
+      });
+      log('编辑器已创建');
+    }
+
+    // 插入文本
+    function doInsertText() {
+      var text = document.getElementById('insert-text').value;
+      if (!text) { alert('请输入文本'); return; }
+      log('发送: ' + text);
+      window.top.postMessage({ source: 'vue-app', type: 'INSERT_TEXT', text: text }, '*');
+    }
+
+    // 监听插件消息
+    window.addEventListener('message', function(event) {
+      var d = event.data;
+      if (!d) return;
+
+      if (d.source === 'onlyoffice-insert-plugin') {
+        if (d.type === 'PLUGIN_READY') {
+          setPluginStatus(true, '已就绪');
+          log('插件就绪', 'success');
+        }
+        if (d.type === 'INSERT_DONE') {
+          log('插入完成: ' + d.text, 'success');
+        }
+        if (d.type === 'INSERT_ERROR') {
+          log('插入失败: ' + d.error, 'error');
+        }
+      }
+
+      if (d.source === 'onlyoffice-cell-plugin' && d.type === 'CELL_CLICKED') {
+        document.getElementById('cell-display').innerHTML =
+          '📍 <b>' + d.payload.address + '</b> = ' + (d.payload.value || '(空)');
+        log('单元格: ' + d.payload.address + ' = ' + d.payload.value, 'success');
+      }
+    });
+
+    log('Demo 已加载');
+  </script>
+</body>
+</html>

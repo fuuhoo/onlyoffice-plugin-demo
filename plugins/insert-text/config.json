@@ -1,0 +1,28 @@
+{
+  "name": "Insert Text",
+  "nameLocale": {
+    "en": "Insert Text",
+    "zh": "插入文本"
+  },
+  "guid": "asc.sw-insert-text-postmsg",
+  "version": "1.0.0",
+  "variations": [
+    {
+      "url": "index.html",
+      "description": "Insert text at cursor position via postMessage",
+      "descriptionLocale": {
+        "en": "Insert text at cursor position via postMessage",
+        "zh": "通过 postMessage 在光标位置插入文本"
+      },
+      "icons": [],
+      "isViewer": false,
+      "EditorsSupport": ["word"],
+      "isVisual": false,
+      "isModal": false,
+      "isInsideMode": true,
+      "initDataType": "none",
+      "initData": "",
+      "buttons": []
+    }
+  ]
+}

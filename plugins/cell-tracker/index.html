@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Cell Tracker</title>
+  <script type="text/javascript"
+    src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js"></script>
+</head>
+<body>
+<script>
+/**
+ * OnlyOffice Excel 插件：追踪活动单元格并通过 postMessage 发送坐标
+ *
+ * 通信方式：
+ * - 发送：window.top.postMessage(...) 将坐标发送到外部页面
+ *
+ * 消息协议：
+ * 发送 { source: 'onlyoffice-cell-plugin', type: 'CELL_CLICKED', payload: { address, value } }
+ *
+ * 关键 API：
+ * - Api.GetActiveSheet()          获取活动工作表
+ * - sheet.ActiveCell              获取活动单元格（不是 GetActiveCell()）
+ * - cell.GetAddress(true,true,'xlA1',false)  获取 A1 格式地址
+ * - cell.GetValue()               获取单元格值
+ */
+(function (window) {
+  var lastAddr = "";
+
+  /**
+   * 通过 executeMethod("Command") 执行 Office JS 脚本
+   * 获取当前活动单元格的地址和值
+   */
+  function trackCell() {
+    var script =
+      "var sheet = Api.GetActiveSheet();" +
+      "var cell = sheet.ActiveCell;" +
+      "var val = cell.GetValue();" +
+      "var addr = cell.GetAddress(true,true,'xlA1',false);" +
+      "JSON.stringify({addr:addr,val:val});";
+
+    window.Asc.plugin.executeMethod("Command", [{ "c": script }], function (ret) {
+      if (!ret) return;
+      var data = JSON.parse(ret);
+      if (data.addr && data.addr !== lastAddr) {
+        lastAddr = data.addr;
+        // 发送坐标到外部页面
+        window.top.postMessage({
+          source: "onlyoffice-cell-plugin",
+          type: "CELL_CLICKED",
+          payload: { address: data.addr, value: data.val }
+        }, "*");
+      }
+    });
+  }
+
+  // 插件初始化：每 300ms 检测一次活动单元格
+  window.Asc.plugin.init = function () {
+    console.log("[CellTracker] Plugin initialized, polling every 300ms");
+    setInterval(trackCell, 300);
+  };
+
+  window.Asc.plugin.button = function (id) {};
+})(window);
+</script>
+</body>
+</html>

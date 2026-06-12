@@ -1,0 +1,20 @@
+{
+  "name": "onlyoffice-plugin-demo",
+  "version": "1.0.0",
+  "description": "Word 插入文本 & Excel 单元格坐标获取的纯前端实现方案。",
+  "main": "vite.config.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "vite": "^8.0.16"
+  }
+}

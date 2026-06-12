@@ -1,6 +1,5 @@
-import { defineConfig } from 'vite'
-
-export default defineConfig({
+/** @type {import('vite').UserConfig} */
+export default {
   server: {
     port: 3004,
     host: '0.0.0.0',
@@ -9,4 +8,4 @@ export default defineConfig({
       'Access-Control-Allow-Origin': '*'
     }
   }
-})
+}

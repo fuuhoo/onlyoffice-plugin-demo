@@ -7,12 +7,20 @@
 OnlyOffice 编辑器的 iframe 结构：
 
 ```
-外部页面 (localhost:3000)
+外部页面 (localhost:3004)
   └─ OnlyOffice 编辑器 iframe (172.17.4.35:8090)
-       └─ 插件 iframe (localhost:3000)    ← 插件运行在这里
+       └─ 插件 iframe (localhost:3004)    ← 插件运行在这里
 ```
 
-### 1.2 为什么 postMessage 能工作
+### 1.2 通信方案对比
+
+| 方案 | 可行性 | 说明 |
+|------|--------|------|
+| `iframe.contentWindow.postMessage` | ❌ | 消息到编辑器 iframe 停止，不穿透到插件 iframe |
+| 后端队列 + 插件轮询 | ✅ | 可靠但需要后端 |
+| **`window.top.addEventListener` + `window.top.postMessage`** | ✅ | 纯前端，已验证 |
+
+### 1.3 为什么 postMessage 能工作
 
 `postMessage` 的目标必须是消息接收方的 `window` 对象。直接发到编辑器 iframe 不会穿透到插件 iframe。
 
@@ -27,14 +35,6 @@ window.top.addEventListener('message', fn)  // 插件监听
 window.top.postMessage(msg, '*')            // 外部页面发送
 // → 插件的 fn 会被触发
 ```
-
-### 1.3 验证过的方案对比
-
-| 方案 | 可行性 | 说明 |
-|------|--------|------|
-| `iframe.contentWindow.postMessage` | ❌ | 消息到编辑器 iframe 停止，不穿透到插件 iframe |
-| 后端队列 + 插件轮询 | ✅ | 可靠但需要后端 |
-| **`window.top.addEventListener` + `window.top.postMessage`** | ✅ | 纯前端，已验证 |
 
 ---
 
@@ -86,7 +86,7 @@ window.Asc.plugin.button = function(id) {
 <script src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js"></script>
 ```
 
-否则 `window.Asc` 为 `undefined`。
+否则 `window.Asc` 为 `undefined`，报错 `Cannot read properties of undefined (reading 'plugin')`。
 
 ---
 
@@ -95,15 +95,18 @@ window.Asc.plugin.button = function(id) {
 ### 3.1 插入文本的两种方式
 
 **方式一：executeMethod('PasteText')**
+
 ```javascript
 window.Asc.plugin.executeMethod('PasteText', ['要插入的文本'], function() {
   console.log('插入成功');
 });
 ```
+
 - 在光标位置粘贴纯文本
 - 支持回调
 
 **方式二：callCommand + Office JS API**
+
 ```javascript
 window.Asc.plugin.callCommand(function() {
   var doc = Api.GetDocument();
@@ -112,6 +115,7 @@ window.Asc.plugin.callCommand(function() {
   doc.InsertContent([para]);
 }, false);
 ```
+
 - 可以创建富文本（加粗、颜色等）
 - 第二个参数 `false` 表示不关闭插件窗口
 - 在隔离上下文中执行，只能访问 Office JS API
@@ -132,7 +136,6 @@ window.Asc.plugin.callCommand(function() {
 ### 4.1 获取活动单元格
 
 ```javascript
-// 通过 executeMethod("Command") 执行 Office JS 脚本
 var script =
   "var sheet = Api.GetActiveSheet();" +
   "var cell = sheet.ActiveCell;" +
@@ -170,9 +173,9 @@ window.Asc.plugin.executeMethod("Command", [{ "c": script }], function(ret) {
 |------|--------|------|---------|
 | 插件 → 外部 | `onlyoffice-cell-plugin` | `CELL_CLICKED` | `{ address: "A1", value: "xxx" }` |
 
-### 4.4 轮询间隔
+### 4.4 轮询机制
 
-插件每 300ms 检测一次活动单元格。通过比较地址避免重复发送：
+插件每 300ms 检测一次活动单元格，通过比较地址避免重复发送：
 
 ```javascript
 if (data.addr && data.addr !== lastAddr) {
@@ -187,24 +190,26 @@ if (data.addr && data.addr !== lastAddr) {
 
 ### 5.1 CORS
 
-OnlyOffice 服务器加载插件配置时是跨域请求，静态服务器需要配置 CORS：
+OnlyOffice 服务器（如 `172.17.4.35:8090`）加载插件配置时是跨域请求，静态服务器必须配置 CORS：
 
 ```
 Access-Control-Allow-Origin: *
 ```
 
-**Vite：**
-```typescript
-// vite.config.ts
-export default defineConfig({
+**Vite（推荐）：**
+
+```javascript
+// vite.config.js
+export default {
   server: {
     cors: true,
     headers: { 'Access-Control-Allow-Origin': '*' }
   }
-})
+}
 ```
 
 **Nginx：**
+
 ```nginx
 location /plugins/ {
     add_header Access-Control-Allow-Origin *;

@@ -23,53 +23,60 @@ Word 插入文本 & Excel 单元格坐标获取的纯前端实现方案。
 
 插件运行在 OnlyOffice 的嵌套 iframe 中，但与外部页面共享同一个 `window.top`，因此消息可以直接到达。
 
+> **为什么不用 `iframe.contentWindow.postMessage`？**
+>
+> OnlyOffice 编辑器有两层 iframe（编辑器 → 插件），消息发到编辑器 iframe 后不会穿透到插件 iframe。
+> 但插件和外部页面共享 `window.top`，所以直接在 `window.top` 上监听/发送即可。
+
 ## 快速开始
 
-### 1. 启动静态服务器
+### 1. 安装依赖
 
 ```bash
-# 必须开启 CORS（OnlyOffice 服务器需要跨域加载插件配置）
-npx serve . -p 3000 --cors
-# 或
-python -m http.server 3000
+npm install
 ```
 
-### 2. 打开 Demo
+### 2. 启动开发服务器
 
-浏览器访问 `http://localhost:3000/demo/index.html`
+```bash
+npm run dev
+```
+
+浏览器访问终端中显示的地址（如 `http://localhost:3004/demo/index.html`）
 
 ### 3. 配置并测试
 
 1. 填入 OnlyOffice 服务器地址（如 `http://172.17.4.35:8090`）
 2. 填入文档 URL（`.docx` 或 `.xlsx`）
-3. 选择通信方式（postMessage / 后端轮询）
-4. 点击「加载编辑器」
-5. Word：输入文本点击「插入」
-6. Excel：点击单元格查看坐标
+3. 点击「加载编辑器」
+4. **Word**：输入文本点击「插入到光标位置」
+5. **Excel**：点击单元格，右侧显示坐标
 
 ## 项目结构
 
 ```
 onlyoffice-plugin-demo/
-├── README.md                          # 本文件
+├── README.md
+├── package.json
+├── vite.config.js                   # Vite 配置（含 CORS）
 ├── plugins/
-│   ├── insert-text/                   # Word 插入文本插件
-│   │   ├── config.json                # 插件配置
-│   │   └── index.html                 # 插件逻辑
-│   └── cell-tracker/                  # Excel 单元格坐标插件
-│       ├── config.json                # 插件配置
-│       └── index.html                 # 插件逻辑
+│   ├── insert-text/                 # Word 插入文本插件
+│   │   ├── config.json
+│   │   └── index.html
+│   └── cell-tracker/                # Excel 单元格坐标插件
+│       ├── config.json
+│       └── index.html
 ├── demo/
-│   └── index.html                     # 交互式 Demo 页面
+│   └── index.html                   # 交互式 Demo
 └── docs/
-    └── onlyoffice-plugin-dev-guide.md # 详细开发文档
+    └── onlyoffice-plugin-dev-guide.md
 ```
 
 ## 插件接入指南
 
 ### Word 插入文本
 
-**1. 加载插件配置**
+**1. 引入插件**
 
 ```javascript
 new DocsAPI.DocEditor('editor', {
@@ -78,7 +85,7 @@ new DocsAPI.DocEditor('editor', {
   editorConfig: {
     plugins: {
       autostart: ['asc.sw-insert-text-postmsg'],
-      pluginsData: ['http://localhost:3000/plugins/insert-text/config.json']
+      pluginsData: ['http://your-host:port/plugins/insert-text/config.json']
     }
   }
 });
@@ -99,15 +106,16 @@ window.top.postMessage({
 ```javascript
 window.addEventListener('message', (event) => {
   const d = event.data;
-  if (d?.source === 'onlyoffice-insert-plugin' && d.type === 'INSERT_DONE') {
-    console.log('插入完成:', d.text);
+  if (d?.source === 'onlyoffice-insert-plugin') {
+    if (d.type === 'PLUGIN_READY') console.log('插件就绪');
+    if (d.type === 'INSERT_DONE') console.log('插入完成:', d.text);
   }
 });
 ```
 
 ### Excel 单元格坐标
 
-**1. 加载插件配置**
+**1. 引入插件**
 
 ```javascript
 new DocsAPI.DocEditor('editor', {
@@ -116,7 +124,7 @@ new DocsAPI.DocEditor('editor', {
   editorConfig: {
     plugins: {
       autostart: ['asc.{B1C2D3E4-F5A6-7890-ABCD-EF1234567890}'],
-      pluginsData: ['http://localhost:3000/plugins/cell-tracker/config.json']
+      pluginsData: ['http://your-host:port/plugins/cell-tracker/config.json']
     }
   }
 });
@@ -134,19 +142,37 @@ window.addEventListener('message', (event) => {
 });
 ```
 
+## 消息协议
+
+### Word 插入文本
+
+| 方向 | source | type | 附加字段 |
+|------|--------|------|----------|
+| 外部 → 插件 | `vue-app` | `INSERT_TEXT` | `text: string` |
+| 插件 → 外部 | `onlyoffice-insert-plugin` | `PLUGIN_READY` | — |
+| 插件 → 外部 | `onlyoffice-insert-plugin` | `INSERT_DONE` | `text: string` |
+| 插件 → 外部 | `onlyoffice-insert-plugin` | `INSERT_ERROR` | `text, error` |
+
+### Excel 单元格坐标
+
+| 方向 | source | type | payload |
+|------|--------|------|---------|
+| 插件 → 外部 | `onlyoffice-cell-plugin` | `CELL_CLICKED` | `{ address: "A1", value: "xxx" }` |
+
 ## 前置条件
 
 - OnlyOffice Document Server（8.x 版本）
-- 静态文件服务器（提供插件配置和代码）
-- 浏览器支持 `postMessage`（现代浏览器均支持）
+- Node.js（用于启动开发服务器）
+- 静态文件服务器需要开启 CORS（Vite 已配置）
 
 ## 常见问题
 
 | 问题 | 原因 | 解决 |
 |------|------|------|
-| `Cannot read properties of undefined (reading 'plugin')` | 未加载 Plugin API | 在插件 HTML 中添加 `<script src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js">` |
-| 插件配置加载失败 (CORS) | 跨域被阻止 | 静态服务器配置 CORS 头 `Access-Control-Allow-Origin: *` |
+| `Cannot read properties of undefined (reading 'plugin')` | 插件未加载 Plugin API | 在插件 HTML 的 `<head>` 中添加 `<script src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js">` |
+| CORS 错误：`No 'Access-Control-Allow-Origin' header` | 静态服务器未开启 CORS | 使用 Vite（已配置 CORS）或给服务器添加 `Access-Control-Allow-Origin: *` 头 |
 | postMessage 发了但插件没收到 | 发送目标错误 | 用 `window.top.postMessage` 而非 `iframe.contentWindow.postMessage` |
+| 插件配置可访问但 init 不执行 | 端口不匹配 | 确认「插件来源地址」和实际服务器端口一致 |
 
 ## License
 

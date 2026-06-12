@@ -28,8 +28,8 @@ Word 插入文本 & Excel 单元格坐标获取的纯前端实现方案。
 ### 1. 启动静态服务器
 
 ```bash
-# 任意静态服务器均可，例如
-npx serve . -p 3000
+# 必须开启 CORS（OnlyOffice 服务器需要跨域加载插件配置）
+npx serve . -p 3000 --cors
 # 或
 python -m http.server 3000
 ```
